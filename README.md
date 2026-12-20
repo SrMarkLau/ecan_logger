@@ -1,3 +1,5 @@
+[Português](README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md)
+
 <img src="assets/ecan-logger.png" alt="ECAN Logger" width="88">
 
 # ECAN Logger
@@ -110,17 +112,17 @@ O executável fica em `target/release/`. O argumento `--smoke-test` percorre as 
 
 ## Publicar uma versão
 
-O [workflow de release](.github/workflows/build.yml) permite testar os dois builds em **Actions → ECAN Logger release → Run workflow**. Pull requests para `main`, pushes nessa branch e execuções manuais verificam formatação, Clippy e testes, e geram artefatos temporários. Somente o envio de uma tag de versão publica uma Release.
+O [workflow de release](.github/workflows/build.yml) só inicia com o envio de uma tag no formato `vX.Y.Z`. Pushes na `main` e pull requests não iniciam builds. Execute as verificações acima localmente.
 
-1. Atualize a versão no Cargo.toml, sincronize o Cargo.lock com `cargo check` e envie o commit para a branch principal. A versão inicial deste código é `0.1.0`.
-2. Crie a tag com o prefixo `v` e a mesma versão do Cargo.toml, no commit que contém o workflow.
+1. Atualize a versão em Cargo.toml e sincronize Cargo.lock com `cargo check`. Envie o commit para a `main`.
+2. Crie uma tag inédita com a mesma versão. Exemplo para uma futura versão `0.1.1`:
 
 ~~~sh
-git tag -a v0.1.0 -m "ECAN Logger 0.1.0"
-git push origin v0.1.0
+git tag -a v0.1.1 -m "ECAN Logger 0.1.1"
+git push origin v0.1.1
 ~~~
 
-3. Acompanhe os testes e a compilação em **Actions**. Após o sucesso dos dois builds, o workflow publica os ZIPs de Windows e macOS, o PDF e as somas SHA-256. O GitHub oferece os arquivos de código-fonte da tag. A etapa de publicação usa um runner Ubuntu apenas para reunir os arquivos.
+3. Acompanhe o GitHub Actions. Após os dois builds, a Release inclui os ZIPs para Windows e macOS, os guias em português, inglês e chinês simplificado e `SHA256SUMS.txt`. O GitHub também gera os arquivos de código-fonte.
 
 ## Licença
 
