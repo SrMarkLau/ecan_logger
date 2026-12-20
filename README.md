@@ -92,7 +92,7 @@ cargo build --release --locked
 ./target/release/ecan_logger --simulate
 ~~~
 
-Para usar uma versão específica, execute `git checkout v0.1.0` depois de clonar, substituindo a tag pela versão publicada que deseja usar. Para conectar o equipamento, inicie `./target/release/ecan_logger` sem argumentos. Confira a permissão de leitura e escrita da porta, por exemplo `/dev/ttyACM0`. Em sistemas que usam o grupo `dialout`, a conta precisa ter acesso a esse grupo. A janela de arquivos usa o portal do ambiente gráfico.
+Para usar uma versão específica, execute `git checkout v0.1.1` depois de clonar, substituindo a tag pela versão publicada que deseja usar. Para conectar o equipamento, inicie `./target/release/ecan_logger` sem argumentos. Confira a permissão de leitura e escrita da porta, por exemplo `/dev/ttyACM0`. Em sistemas que usam o grupo `dialout`, a conta precisa ter acesso a esse grupo. A janela de arquivos usa o portal do ambiente gráfico.
 
 ## Desenvolvimento
 
@@ -115,11 +115,11 @@ O executável fica em `target/release/`. O argumento `--smoke-test` percorre as 
 O [workflow de release](.github/workflows/build.yml) só inicia com o envio de uma tag no formato `vX.Y.Z`. Pushes na `main` e pull requests não iniciam builds. Execute as verificações acima localmente.
 
 1. Atualize a versão em Cargo.toml e sincronize Cargo.lock com `cargo check`. Envie o commit para a `main`.
-2. Crie uma tag inédita com a mesma versão. Exemplo para uma futura versão `0.1.1`:
+2. Crie uma tag inédita com a mesma versão. Exemplo para uma futura versão `0.1.2`:
 
 ~~~sh
-git tag -a v0.1.1 -m "ECAN Logger 0.1.1"
-git push origin v0.1.1
+git tag -a v0.1.2 -m "ECAN Logger 0.1.2"
+git push origin v0.1.2
 ~~~
 
 3. Acompanhe o GitHub Actions. Após os dois builds, a Release inclui os ZIPs para Windows e macOS, os guias em português, inglês e chinês simplificado e `SHA256SUMS.txt`. O GitHub também gera os arquivos de código-fonte.

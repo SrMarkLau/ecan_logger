@@ -87,7 +87,7 @@ cargo build --release --locked
 ./target/release/ecan_logger --simulate
 ~~~
 
-To build a specific release, run `git checkout v0.1.0` after cloning, substituting the desired tag. For hardware, run `./target/release/ecan_logger`. Check read/write access to the port (e.g. `/dev/ttyACM0`) and membership in `dialout` where applicable. File dialogs use the desktop portal.
+To build a specific release, run `git checkout v0.1.1` after cloning, substituting the desired tag. For hardware, run `./target/release/ecan_logger`. Check read/write access to the port (e.g. `/dev/ttyACM0`) and membership in `dialout` where applicable. File dialogs use the desktop portal.
 
 ## Development
 
@@ -105,11 +105,11 @@ The executable is in `target/release/`. Run it with `--smoke-test` to visit all 
 
 ## Publishing
 
-The [workflow](.github/workflows/build.yml) runs only on pushed `vX.Y.Z` tags. Pushes to main and pull requests skip builds. Run the checks above locally. Update Cargo.toml, synchronize Cargo.lock with `cargo check` and push the commit to main. Tag that commit with the matching version. For example, for a future 0.1.1 release:
+The [workflow](.github/workflows/build.yml) runs only on pushed `vX.Y.Z` tags. Pushes to main and pull requests skip builds. Run the checks above locally. Update Cargo.toml, synchronize Cargo.lock with `cargo check` and push the commit to main. Tag that commit with the matching version. For example, for a future 0.1.2 release:
 
 ~~~sh
-git tag -a v0.1.1 -m "ECAN Logger 0.1.1"
-git push origin v0.1.1
+git tag -a v0.1.2 -m "ECAN Logger 0.1.2"
+git push origin v0.1.2
 ~~~
 
 After both builds pass, GitHub Actions publishes both ZIPs, three PDF guides and `SHA256SUMS.txt`. GitHub provides source archives.

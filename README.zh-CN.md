@@ -87,7 +87,7 @@ cargo build --release --locked
 ./target/release/ecan_logger --simulate
 ~~~
 
-若要编译指定版本，在克隆后执行 `git checkout v0.1.0`，将标签替换为目标版本。连接硬件时运行 `./target/release/ecan_logger`。请检查串口（如 `/dev/ttyACM0`）的读写权限。使用 `dialout` 组的系统需确保用户有相应权限。文件对话框使用桌面门户。
+若要编译指定版本，在克隆后执行 `git checkout v0.1.1`，将标签替换为目标版本。连接硬件时运行 `./target/release/ecan_logger`。请检查串口（如 `/dev/ttyACM0`）的读写权限。使用 `dialout` 组的系统需确保用户有相应权限。文件对话框使用桌面门户。
 
 ## 开发
 
@@ -105,11 +105,11 @@ cargo run --release --locked -- --simulate
 
 ## 发布版本
 
-[发布工作流](.github/workflows/build.yml)仅由推送 `vX.Y.Z` 格式的标签触发。推送到 main 或提交拉取请求不会启动构建。请先在本地执行上述检查。更新 Cargo.toml，运行 `cargo check` 同步 Cargo.lock，再将提交推送到 main。为该提交创建与版本号一致的新标签。以下以将来的 0.1.1 版为例。
+[发布工作流](.github/workflows/build.yml)仅由推送 `vX.Y.Z` 格式的标签触发。推送到 main 或提交拉取请求不会启动构建。请先在本地执行上述检查。更新 Cargo.toml，运行 `cargo check` 同步 Cargo.lock，再将提交推送到 main。为该提交创建与版本号一致的新标签。以下以将来的 0.1.2 版为例。
 
 ~~~sh
-git tag -a v0.1.1 -m "ECAN Logger 0.1.1"
-git push origin v0.1.1
+git tag -a v0.1.2 -m "ECAN Logger 0.1.2"
+git push origin v0.1.2
 ~~~
 
 两个平台构建成功后，GitHub Actions 会发布两个 ZIP 包、三种语言的 PDF 手册和 `SHA256SUMS.txt`。GitHub 会提供源码压缩包。
