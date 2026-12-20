@@ -7,7 +7,7 @@ cp assets/ecan-logger.icns "$app/Contents/Resources/ecan.icns"
 version=$(awk -F'"' '/^version = / {print $2; exit}' Cargo.toml)
 lipo -create target/{aarch64,x86_64}-apple-darwin/release/ecan_logger -output "$bin"
 chmod +x "$bin"
-lipo -verify_arch arm64 x86_64 "$bin"
+lipo "$bin" -verify_arch arm64 x86_64
 cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
