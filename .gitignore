@@ -1,0 +1,12 @@
+/target/
+/dist/
+/build/
+/releases/
+*.exe
+*.zip
+*.log
+.DS_Store
+Thumbs.db
+/.idea/
+/.vscode/
+/capturas-locais/

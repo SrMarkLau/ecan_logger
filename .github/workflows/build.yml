@@ -1,0 +1,87 @@
+name: ECAN Logger release
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            platform: windows-x64
+          - os: macos-15
+            platform: macos-universal
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check release version
+        shell: pwsh
+        run: |
+          $version = (Get-Content Cargo.toml | Select-String '^version = "([^"]+)"').Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
+            throw "Expected tag v$version"
+          }
+      - run: rustup update stable
+      - run: rustup default stable
+      - run: rustup component add rustfmt clippy
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --release --all-targets -- -D warnings
+      - run: cargo test --release --locked
+      - if: runner.os == 'Windows'
+        run: cargo build --release --locked
+      - if: runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo build --release --locked --target aarch64-apple-darwin
+          cargo build --release --locked --target x86_64-apple-darwin
+          bash tools/macos.sh
+      - name: Package
+        shell: pwsh
+        run: |
+          ./tools/notices.ps1
+          New-Item -ItemType Directory -Path package -Force
+          Copy-Item LICENSE, THIRD_PARTY_NOTICES.md, docs/ECAN-Logger.pdf -Destination package
+          if ($IsWindows) {
+            Copy-Item target/release/ecan_logger.exe package/
+            Compress-Archive -Path package/* -DestinationPath ECAN-Logger-windows-x64.zip
+          } else {
+            ditto -c -k --sequesterRsrc package ECAN-Logger-macos-universal.zip
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: ECAN-Logger-*.zip
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish both packages and guide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cp docs/ECAN-Logger.pdf out/
+          cd out
+          sha256sum ECAN-Logger-windows-x64.zip ECAN-Logger-macos-universal.zip ECAN-Logger.pdf > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes \
+            --title "ECAN Logger $GITHUB_REF_NAME" *.zip ECAN-Logger.pdf SHA256SUMS.txt
+          gh release edit "$GITHUB_REF_NAME" --draft=false
