@@ -6,7 +6,7 @@
 
 **Monitor CAN de dois canais para o ECAN-U01, escrito em Rust.** Acompanhe as mensagens em tempo real, pressione F8 no instante de uma ação e dê nome ao evento depois. Exporte a captura inteira ou compare os quadros recebidos antes e depois de cada marco.
 
-[Baixar uma versão](https://github.com/SrMarkLau/ecan_logger/releases) · [Guia ilustrado em PDF](docs/ECAN-Logger.pdf) · [Compilar no Linux](#linux) · [Publicar uma versão](#publicar)
+[Baixar uma versão](https://github.com/SrMarkLau/ecan_logger/releases) · [Guia ilustrado em PDF](docs/ECAN-Logger.pdf) · [Instalar no Linux](#linux) · [Publicar uma versão](#publicar)
 
 ![Monitor e transmissão do ECAN Logger com o marco Farol ligado](docs/rust/monitor.png)
 
@@ -18,6 +18,8 @@ As imagens deste guia foram geradas pelo simulador da versão Rust. Os dados sã
 | --- | --- | --- |
 | Windows x64 | `ECAN-Logger-windows-x64.zip` | Extraia e abra `ecan_logger.exe`. |
 | macOS Intel e Apple Silicon | `ECAN-Logger-macos-universal.zip` | Extraia e mova `ECAN Logger.app` para Aplicativos. |
+| Debian 13 (amd64) | `ecan-logger_0.1.2-1_amd64.deb` | Instale com `sudo apt install ./ecan-logger_0.1.2-1_amd64.deb` |
+| Fedora (x86_64) | `ecan-logger-0.1.2-1.x86_64.rpm` | Instale com `sudo dnf install ./ecan-logger-0.1.2-1.x86_64.rpm` |
 | Linux | Código-fonte da tag | [Compile localmente](#linux) com Cargo. |
 
 Os pacotes desktop dispensam Python e Rust instalados. O executável Windows não tem assinatura de editor. O app macOS usa assinatura ad hoc, sem notarização da Apple. O sistema pode solicitar verificação adicional. Confira os arquivos com `SHA256SUMS.txt` na mesma Release.
@@ -80,7 +82,11 @@ O painel **Utilização** mostra as estatísticas do adaptador por canal. O temp
 
 ## Linux
 
-A distribuição para Linux é feita pelo código-fonte. Em Debian ou Ubuntu com ambiente gráfico, instale o [Rust estável com Cargo](https://rustup.rs/) e as dependências de compilação.
+Baixe o arquivo da sua distribuição e execute o comando correspondente na pasta do download. Abra **ECAN Logger** no menu de aplicativos ou execute `ecan_logger --simulate` para testar sem hardware. Os três manuais ficam em `/usr/share/doc/ecan-logger/`.
+
+### Compilação pelo código-fonte
+
+Em Debian ou Ubuntu com ambiente gráfico, instale o [Rust estável com Cargo](https://rustup.rs/) e as dependências de compilação.
 
 ~~~bash
 sudo apt update
@@ -92,7 +98,7 @@ cargo build --release --locked
 ./target/release/ecan_logger --simulate
 ~~~
 
-Para usar uma versão específica, execute `git checkout v0.1.1` depois de clonar, substituindo a tag pela versão publicada que deseja usar. Para conectar o equipamento, inicie `./target/release/ecan_logger` sem argumentos. Confira a permissão de leitura e escrita da porta, por exemplo `/dev/ttyACM0`. Em sistemas que usam o grupo `dialout`, a conta precisa ter acesso a esse grupo. A janela de arquivos usa o portal do ambiente gráfico.
+Para usar uma versão específica, execute `git checkout v0.1.2` depois de clonar, substituindo a tag pela versão publicada que deseja usar. Para conectar o equipamento, inicie `./target/release/ecan_logger` sem argumentos. Confira a permissão de leitura e escrita da porta, por exemplo `/dev/ttyACM0`. Em sistemas que usam o grupo `dialout`, a conta precisa ter acesso a esse grupo. A janela de arquivos usa o portal do ambiente gráfico.
 
 ## Desenvolvimento
 
@@ -115,14 +121,14 @@ O executável fica em `target/release/`. O argumento `--smoke-test` percorre as 
 O [workflow de release](.github/workflows/build.yml) só inicia com o envio de uma tag no formato `vX.Y.Z`. Pushes na `main` e pull requests não iniciam builds. Execute as verificações acima localmente.
 
 1. Atualize a versão em Cargo.toml e sincronize Cargo.lock com `cargo check`. Envie o commit para a `main`.
-2. Crie uma tag inédita com a mesma versão. Exemplo para uma futura versão `0.1.2`:
+2. Crie uma tag inédita com a mesma versão. Exemplo para uma futura versão `0.1.3`:
 
 ~~~sh
-git tag -a v0.1.2 -m "ECAN Logger 0.1.2"
-git push origin v0.1.2
+git tag -a v0.1.3 -m "ECAN Logger 0.1.3"
+git push origin v0.1.3
 ~~~
 
-3. Acompanhe o GitHub Actions. Após os dois builds, a Release inclui os ZIPs para Windows e macOS, os guias em português, inglês e chinês simplificado e `SHA256SUMS.txt`. O GitHub também gera os arquivos de código-fonte.
+3. Acompanhe o GitHub Actions. Após os testes, a Release inclui os ZIPs para Windows e macOS, os pacotes DEB e RPM, os guias em português, inglês e chinês simplificado e `SHA256SUMS.txt`. O GitHub também gera os arquivos de código-fonte.
 
 ## Licença
 

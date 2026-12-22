@@ -18,6 +18,8 @@ ECAN Logger 是一款用 Rust 编写的 ECAN-U01 双通道 CAN 监视工具。�
 | --- | --- | --- |
 | Windows x64 | `ECAN-Logger-windows-x64.zip` | 解压后运行 `ecan_logger.exe`。 |
 | macOS（Intel 和 Apple Silicon） | `ECAN-Logger-macos-universal.zip` | 解压后将 `ECAN Logger.app` 移至“应用程序”。 |
+| Debian 13 (amd64) | `ecan-logger_0.1.2-1_amd64.deb` | 安装命令 `sudo apt install ./ecan-logger_0.1.2-1_amd64.deb` |
+| Fedora (x86_64) | `ecan-logger-0.1.2-1.x86_64.rpm` | 安装命令 `sudo dnf install ./ecan-logger-0.1.2-1.x86_64.rpm` |
 | Linux | 对应版本的源代码 | [使用 Cargo 编译](#linux)。 |
 
 运行桌面安装包无需安装 Python 或 Rust。Windows 程序未签名，macOS 应用采用临时签名，未经 Apple 公证。系统可能要求额外验证。可使用发行版中的 `SHA256SUMS.txt` 校验文件。
@@ -75,6 +77,10 @@ ID 和数据初始为空。填写有效帧后才能添加到列表。发送前�
 
 ## Linux
 
+下载适合所用发行版的软件包，在下载目录运行对应的命令。可从应用菜单启动 **ECAN Logger**，也可运行 `ecan_logger --simulate` 进行无硬件模拟。三种语言的手册均位于 `/usr/share/doc/ecan-logger/`。
+
+### 从源代码编译
+
 在带图形桌面的 Debian 或 Ubuntu 上安装 [Rust 稳定版和 Cargo](https://rustup.rs/)，再执行以下命令。
 
 ~~~sh
@@ -87,7 +93,7 @@ cargo build --release --locked
 ./target/release/ecan_logger --simulate
 ~~~
 
-若要编译指定版本，在克隆后执行 `git checkout v0.1.1`，将标签替换为目标版本。连接硬件时运行 `./target/release/ecan_logger`。请检查串口（如 `/dev/ttyACM0`）的读写权限。使用 `dialout` 组的系统需确保用户有相应权限。文件对话框使用桌面门户。
+若要编译指定版本，在克隆后执行 `git checkout v0.1.2`，将标签替换为目标版本。连接硬件时运行 `./target/release/ecan_logger`。请检查串口（如 `/dev/ttyACM0`）的读写权限。使用 `dialout` 组的系统需确保用户有相应权限。文件对话框使用桌面门户。
 
 ## 开发
 
@@ -105,14 +111,14 @@ cargo run --release --locked -- --simulate
 
 ## 发布版本
 
-[发布工作流](.github/workflows/build.yml)仅由推送 `vX.Y.Z` 格式的标签触发。推送到 main 或提交拉取请求不会启动构建。请先在本地执行上述检查。更新 Cargo.toml，运行 `cargo check` 同步 Cargo.lock，再将提交推送到 main。为该提交创建与版本号一致的新标签。以下以将来的 0.1.2 版为例。
+[发布工作流](.github/workflows/build.yml)仅由推送 `vX.Y.Z` 格式的标签触发。推送到 main 或提交拉取请求不会启动构建。请先在本地执行上述检查。更新 Cargo.toml，运行 `cargo check` 同步 Cargo.lock，再将提交推送到 main。为该提交创建与版本号一致的新标签。以下以将来的 0.1.3 版为例。
 
 ~~~sh
-git tag -a v0.1.2 -m "ECAN Logger 0.1.2"
-git push origin v0.1.2
+git tag -a v0.1.3 -m "ECAN Logger 0.1.3"
+git push origin v0.1.3
 ~~~
 
-两个平台构建成功后，GitHub Actions 会发布两个 ZIP 包、三种语言的 PDF 手册和 `SHA256SUMS.txt`。GitHub 会提供源码压缩包。
+所有平台构建成功后，GitHub Actions 会发布两个 ZIP 包、DEB 和 RPM 软件包、三种语言的 PDF 手册和 `SHA256SUMS.txt`。GitHub 会提供源码压缩包。
 
 ## 许可证
 

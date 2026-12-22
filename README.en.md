@@ -18,6 +18,8 @@ All screenshots show the simulator with sample data.
 | --- | --- | --- |
 | Windows x64 | `ECAN-Logger-windows-x64.zip` | Extract and run `ecan_logger.exe`. |
 | macOS Intel and Apple Silicon | `ECAN-Logger-macos-universal.zip` | Extract and move `ECAN Logger.app` to Applications. |
+| Debian 13 (amd64) | `ecan-logger_0.1.2-1_amd64.deb` | Install with `sudo apt install ./ecan-logger_0.1.2-1_amd64.deb` |
+| Fedora (x86_64) | `ecan-logger-0.1.2-1.x86_64.rpm` | Install with `sudo dnf install ./ecan-logger-0.1.2-1.x86_64.rpm` |
 | Linux | Tagged source | [Build with Cargo](#linux). |
 
 The desktop packages run without Python or Rust. Windows binaries are unsigned. The macOS app has an ad hoc signature and is not notarized. Your system may request additional verification. Check the files against the release’s `SHA256SUMS.txt`.
@@ -75,6 +77,10 @@ Import or export lists as JSON. Double-click a row to edit it, then click **Upda
 
 ## Linux
 
+Download the package for your distribution and run the matching command in the download folder. Launch **ECAN Logger** from the applications menu or run `ecan_logger --simulate` without hardware. All three manuals are installed in `/usr/share/doc/ecan-logger/`.
+
+### Build from source
+
 On Debian or Ubuntu with a desktop environment, install [stable Rust and Cargo](https://rustup.rs/), then run the following commands.
 
 ~~~sh
@@ -87,7 +93,7 @@ cargo build --release --locked
 ./target/release/ecan_logger --simulate
 ~~~
 
-To build a specific release, run `git checkout v0.1.1` after cloning, substituting the desired tag. For hardware, run `./target/release/ecan_logger`. Check read/write access to the port (e.g. `/dev/ttyACM0`) and membership in `dialout` where applicable. File dialogs use the desktop portal.
+To build a specific release, run `git checkout v0.1.2` after cloning, substituting the desired tag. For hardware, run `./target/release/ecan_logger`. Check read/write access to the port (e.g. `/dev/ttyACM0`) and membership in `dialout` where applicable. File dialogs use the desktop portal.
 
 ## Development
 
@@ -105,14 +111,14 @@ The executable is in `target/release/`. Run it with `--smoke-test` to visit all 
 
 ## Publishing
 
-The [workflow](.github/workflows/build.yml) runs only on pushed `vX.Y.Z` tags. Pushes to main and pull requests skip builds. Run the checks above locally. Update Cargo.toml, synchronize Cargo.lock with `cargo check` and push the commit to main. Tag that commit with the matching version. For example, for a future 0.1.2 release:
+The [workflow](.github/workflows/build.yml) runs only on pushed `vX.Y.Z` tags. Pushes to main and pull requests skip builds. Run the checks above locally. Update Cargo.toml, synchronize Cargo.lock with `cargo check` and push the commit to main. Tag that commit with the matching version. For example, for a future 0.1.3 release:
 
 ~~~sh
-git tag -a v0.1.2 -m "ECAN Logger 0.1.2"
-git push origin v0.1.2
+git tag -a v0.1.3 -m "ECAN Logger 0.1.3"
+git push origin v0.1.3
 ~~~
 
-After both builds pass, GitHub Actions publishes both ZIPs, three PDF guides and `SHA256SUMS.txt`. GitHub provides source archives.
+After all builds pass, GitHub Actions publishes both ZIPs, DEB and RPM packages, three PDF guides and `SHA256SUMS.txt`. GitHub provides source archives.
 
 ## License
 

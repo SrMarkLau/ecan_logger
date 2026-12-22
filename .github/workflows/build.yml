@@ -16,6 +16,8 @@ jobs:
             platform: windows-x64
           - os: macos-15
             platform: macos-universal
+          - os: ubuntu-24.04
+            platform: linux-x86_64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -29,6 +31,10 @@ jobs:
       - run: rustup update stable
       - run: rustup default stable
       - run: rustup component add rustfmt clippy
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm desktop-file-utils libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev libxcb1-dev
       - run: cargo fmt --all -- --check
       - run: cargo clippy --locked --release --all-targets -- -D warnings
       - run: cargo test --release --locked
@@ -40,7 +46,37 @@ jobs:
           cargo build --release --locked --target aarch64-apple-darwin
           cargo build --release --locked --target x86_64-apple-darwin
           bash tools/macos.sh
-      - name: Package
+      - name: Build Debian and Fedora packages
+        if: runner.os == 'Linux'
+        run: |
+          cargo build --release --locked
+          pwsh -File tools/notices.ps1
+          bash tools/linux.sh
+          cp dist/*.deb dist/*.rpm .
+      - name: Install and test the Debian package
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm -v "$PWD/dist:/packages:ro" debian:13 bash -ec '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update
+            apt-get install -y /packages/*.deb desktop-file-utils xvfb xauth libgl1-mesa-dri
+            desktop-file-validate /usr/share/applications/ecan-logger.desktop
+            test "$(find /usr/share/doc/ecan-logger -name "*.pdf" | wc -l)" -eq 3
+            timeout 60 xvfb-run -a ecan_logger --smoke-test
+          '
+      - name: Install and test the Fedora package
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm -v "$PWD/dist:/packages:ro" fedora:latest bash -ec '
+            dnf -y install /packages/*.rpm desktop-file-utils
+            desktop-file-validate /usr/share/applications/ecan-logger.desktop
+            rpm -V ecan-logger
+            test "$(rpm -ql ecan-logger | grep -c "[.]pdf$")" -eq 3
+            ldd /usr/bin/ecan_logger > /tmp/deps
+            if grep "not found" /tmp/deps; then exit 1; fi
+          '
+      - name: Package Windows or macOS
+        if: runner.os != 'Linux'
         shell: pwsh
         run: |
           ./tools/notices.ps1
@@ -55,7 +91,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.platform }}
-          path: ECAN-Logger-*.zip
+          path: |
+            ECAN-Logger-*.zip
+            ecan-logger_*.deb
+            ecan-logger-*.rpm
           if-no-files-found: error
 
   publish:
@@ -70,14 +109,14 @@ jobs:
         with:
           path: out
           merge-multiple: true
-      - name: Publish both packages and guide
+      - name: Publish packages and guides
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           cp docs/ECAN-Logger*.pdf out/
           cd out
-          sha256sum ECAN-Logger-windows-x64.zip ECAN-Logger-macos-universal.zip ECAN-Logger*.pdf > SHA256SUMS.txt
+          sha256sum ECAN-Logger-windows-x64.zip ECAN-Logger-macos-universal.zip *.deb *.rpm ECAN-Logger*.pdf > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes \
-            --title "ECAN Logger $GITHUB_REF_NAME" *.zip ECAN-Logger*.pdf SHA256SUMS.txt
+            --title "ECAN Logger $GITHUB_REF_NAME" *.zip *.deb *.rpm ECAN-Logger*.pdf SHA256SUMS.txt
           gh release edit "$GITHUB_REF_NAME" --draft=false
