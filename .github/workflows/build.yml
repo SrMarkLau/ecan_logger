@@ -81,7 +81,7 @@ jobs:
         run: |
           ./tools/notices.ps1
           New-Item -ItemType Directory -Path package -Force
-          Copy-Item LICENSE, THIRD_PARTY_NOTICES.md, docs/ECAN-Logger*.pdf -Destination package
+          Copy-Item LICENSE, THIRD_PARTY_NOTICES.md, docs/manuals/ECAN-Logger*.pdf -Destination package
           if ($IsWindows) {
             Copy-Item target/release/ecan_logger.exe package/
             Compress-Archive -Path package/* -DestinationPath ECAN-Logger-windows-x64.zip
@@ -114,7 +114,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cp docs/ECAN-Logger*.pdf out/
+          cp docs/manuals/ECAN-Logger*.pdf out/
           cd out
           sha256sum ECAN-Logger-windows-x64.zip ECAN-Logger-macos-universal.zip *.deb *.rpm ECAN-Logger*.pdf > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes \

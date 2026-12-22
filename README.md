@@ -6,9 +6,9 @@
 
 **Monitor CAN de dois canais para o ECAN-U01, escrito em Rust.** Acompanhe as mensagens em tempo real, pressione F8 no instante de uma ação e dê nome ao evento depois. Exporte a captura inteira ou compare os quadros recebidos antes e depois de cada marco.
 
-[Baixar uma versão](https://github.com/SrMarkLau/ecan_logger/releases) · [Guia ilustrado em PDF](docs/ECAN-Logger.pdf) · [Instalar no Linux](#linux) · [Publicar uma versão](#publicar)
+[Baixar uma versão](https://github.com/SrMarkLau/ecan_logger/releases) · [Guia ilustrado em PDF](docs/manuals/ECAN-Logger.pdf) · [Instalar no Linux](#linux) · [Publicar uma versão](#publicar)
 
-![Monitor e transmissão do ECAN Logger com o marco Farol ligado](docs/rust/monitor.png)
+![Monitor e transmissão do ECAN Logger com o marco Farol ligado](docs/screenshots/pt-BR/monitor.png)
 
 As imagens deste guia foram geradas pelo simulador da versão Rust. Os dados são demonstrativos.
 
@@ -37,7 +37,7 @@ Abra um terminal na pasta do executável. No PowerShell, use `.\ecan_logger.exe 
 
 Execute sem argumentos. Selecione a porta USB ou digite o caminho manualmente. Feche outros aplicativos que estejam usando a porta. Clique em **Conectar**, escolha a velocidade de cada canal e clique em **Aplicar e abrir**.
 
-![Conexão e canais em simulação](docs/rust/device.png)
+![Conexão e canais em simulação](docs/screenshots/pt-BR/device.png)
 
 | Ajuste | Opções |
 | --- | --- |
@@ -63,7 +63,7 @@ A seleção inicial é 9600 baud e 500 kbit/s. A aplicação salva preferências
 
 O editor fica acima da captura. Clique em **− Quadro CAN** para recolher o editor e em **+ Quadro CAN** para reabrir. **Lista de transmissão** abre uma janela móvel com os quadros salvos.
 
-![Editor de quadros e lista de transmissão](docs/rust/tx.png)
+![Editor de quadros e lista de transmissão](docs/screenshots/pt-BR/tx.png)
 
 Os campos **ID hexadecimal** e **Dados** começam vazios. Para habilitar **Adicionar à lista**, preencha um quadro válido. Para **Enviar quadro**, conecte também o dispositivo e abra o canal escolhido.
 
@@ -74,7 +74,7 @@ Os campos **ID hexadecimal** e **Dados** começam vazios. Para habilitar **Adici
 
 A lista pode ser importada e exportada em JSON. Antes do primeiro envio, o app valida a sequência inteira e verifica se os canais usados estão abertos. Dois cliques carregam uma linha no editor. Configure repetições, intervalo e incrementos de ID ou dados. **Parar** interrompe a sequência. O intervalo é aplicado entre escritas, sem aguardar confirmação. O limite é um milhão de envios por sequência.
 
-![Utilização dos dois canais na simulação](docs/rust/usage.png)
+![Utilização dos dois canais na simulação](docs/screenshots/pt-BR/usage.png)
 
 O painel **Utilização** mostra as estatísticas do adaptador por canal. O tempo ECAN é o contador bruto de recepção do equipamento. Sua unidade ainda não foi confirmada.
 

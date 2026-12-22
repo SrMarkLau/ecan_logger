@@ -6,9 +6,9 @@
 
 ECAN Logger is a two-channel CAN monitor for the ECAN-U01, written in Rust. Press **F8** as an event happens, name it later and compare the frames received before and after it.
 
-[Releases](https://github.com/SrMarkLau/ecan_logger/releases) · [Illustrated guide](docs/ECAN-Logger.en.pdf) · [Linux](#linux) · [Publishing](#publishing)
+[Releases](https://github.com/SrMarkLau/ecan_logger/releases) · [Illustrated guide](docs/manuals/ECAN-Logger.en.pdf) · [Linux](#linux) · [Publishing](#publishing)
 
-![Simulated capture with a marker](docs/rust/en/monitor.png)
+![Simulated capture with a marker](docs/screenshots/en/monitor.png)
 
 All screenshots show the simulator with sample data.
 
@@ -37,7 +37,7 @@ From the executable’s folder, run `.\ecan_logger.exe --simulate` in PowerShell
 
 Start without arguments. Close other applications using the port. Select or enter the serial port, click **Connect**, choose each channel’s bit rate and click **Apply and open**.
 
-![Device settings](docs/rust/en/device.png)
+![Device settings](docs/screenshots/en/device.png)
 
 - **USB (8N1)** supports 9600, 115200 and 460800 baud.
 - **CAN1 and CAN2** independently support 5, 10, 20, 50, 100, 125, 250, 500, 800 and 1000 kbit/s.
@@ -61,7 +61,7 @@ Defaults are 9600 baud and 500 kbit/s. Preferences persist. Each connection star
 
 Collapse or expand **CAN frame** above the monitor. **Transmit list** opens a movable window.
 
-![Frame editor and transmit list](docs/rust/en/tx.png)
+![Frame editor and transmit list](docs/screenshots/en/tx.png)
 
 ID and data start empty. A valid frame enables **Add to list**. Connect and open the chosen channel before sending.
 
@@ -71,7 +71,7 @@ ID and data start empty. A valid frame enables **Add to list**. Connect and open
 
 Import or export lists as JSON. Double-click a row to edit it, then click **Update selection**. Configure repeats, intervals and ID or data increments. The app validates the whole sequence and channels before sending up to one million frames. Intervals separate writes without waiting for confirmation. **Stop** cancels remaining sends.
 
-![Simulated bus load](docs/rust/en/usage.png)
+![Simulated bus load](docs/screenshots/en/usage.png)
 
 **Bus load** shows per-channel statistics. ECAN time is the device’s raw receive counter. Its unit is unconfirmed.
 

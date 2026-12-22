@@ -6,9 +6,9 @@
 
 ECAN Logger 是一款用 Rust 编写的 ECAN-U01 双通道 CAN 监视工具。事件发生时按 **F8** 添加标记，稍后再命名，即可对比事件前后收到的报文。
 
-[下载发行版](https://github.com/SrMarkLau/ecan_logger/releases) · [图文手册](docs/ECAN-Logger.zh-CN.pdf) · [Linux 编译](#linux) · [发布版本](#发布版本)
+[下载发行版](https://github.com/SrMarkLau/ecan_logger/releases) · [图文手册](docs/manuals/ECAN-Logger.zh-CN.pdf) · [Linux 编译](#linux) · [发布版本](#发布版本)
 
-![模拟采集和事件标记](docs/rust/zh-CN/monitor.png)
+![模拟采集和事件标记](docs/screenshots/zh-CN/monitor.png)
 
 本页截图均来自模拟器，数据仅供演示。
 
@@ -37,7 +37,7 @@ ECAN Logger 是一款用 Rust 编写的 ECAN-U01 双通道 CAN 监视工具。�
 
 启动时不加参数。关闭占用串口的其他软件，选择或输入端口，点击“连接”。分别设置两个通道的速率并点击“应用并打开”。
 
-![设备与通道设置](docs/rust/zh-CN/device.png)
+![设备与通道设置](docs/screenshots/zh-CN/device.png)
 
 - USB 串口（8N1）支持 9600、115200 或 460800 baud。
 - CAN1 和 CAN2 可独立设置为 5、10、20、50、100、125、250、500、800 或 1000 kbit/s。
@@ -61,7 +61,7 @@ ECAN Logger 是一款用 Rust 编写的 ECAN-U01 双通道 CAN 监视工具。�
 
 点击监视区上方的“CAN 帧”可折叠或展开编辑器。点击“发送列表”打开可移动窗口。
 
-![报文编辑器和发送列表](docs/rust/zh-CN/tx.png)
+![报文编辑器和发送列表](docs/screenshots/zh-CN/tx.png)
 
 ID 和数据初始为空。填写有效帧后才能添加到列表。发送前请连接设备并打开相应通道。
 
@@ -71,7 +71,7 @@ ID 和数据初始为空。填写有效帧后才能添加到列表。发送前�
 
 列表支持 JSON 导入和导出。双击一行加载内容，编辑后点击“更新所选”。可设置重复次数、间隔及 ID 或数据递增。软件会在发送前检查整个序列及通道状态。单次序列最多发送一百万帧。间隔用于控制相邻写入，无需等待确认。点击“停止”取消后续发送。
 
-![模拟总线负载](docs/rust/zh-CN/usage.png)
+![模拟总线负载](docs/screenshots/zh-CN/usage.png)
 
 “总线负载”显示各通道统计信息。ECAN 时间是设备的原始接收计数值，单位尚未确认。
 

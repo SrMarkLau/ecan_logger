@@ -11,7 +11,7 @@ mkdir -p dist "$root/DEBIAN" "$root/usr/share/applications"
 install -Dm755 "${CARGO_TARGET_DIR:-target}/release/ecan_logger" "$root/usr/bin/ecan_logger"
 install -Dm644 assets/ecan-logger.png "$root/usr/share/pixmaps/ecan-logger.png"
 install -Dm644 LICENSE "$root/usr/share/licenses/ecan-logger/LICENSE"
-install -Dm644 -t "$root/usr/share/doc/ecan-logger" THIRD_PARTY_NOTICES.md docs/ECAN-Logger*.pdf
+install -Dm644 -t "$root/usr/share/doc/ecan-logger" THIRD_PARTY_NOTICES.md docs/manuals/ECAN-Logger*.pdf
 cat > "$root/usr/share/applications/ecan-logger.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
