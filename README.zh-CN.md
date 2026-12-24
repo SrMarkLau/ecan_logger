@@ -17,9 +17,9 @@ ECAN Logger 是一款用 Rust 编写的 ECAN-U01 双通道 CAN 监视工具。�
 | 系统 | 发行文件 | 使用方法 |
 | --- | --- | --- |
 | Windows x64 | `ECAN-Logger-windows-x64.zip` | 解压后运行 `ecan_logger.exe`。 |
-| macOS（Intel 和 Apple Silicon） | `ECAN-Logger-macos-universal.zip` | 解压后将 `ECAN Logger.app` 移至“应用程序”。 |
-| Debian 13 (amd64) | `ecan-logger_0.1.2-1_amd64.deb` | 安装命令 `sudo apt install ./ecan-logger_0.1.2-1_amd64.deb` |
-| Fedora (x86_64) | `ecan-logger-0.1.2-1.x86_64.rpm` | 安装命令 `sudo dnf install ./ecan-logger-0.1.2-1.x86_64.rpm` |
+| macOS（Intel 和 Apple Silicon） | `ECAN-Logger-macos-universal.dmg` / `ECAN-Logger-macos-universal.zip` | 打开 DMG，将 `ECAN Logger.app` 拖到“应用程序”。如果使用 ZIP，请先解压。 |
+| Debian 13 (amd64) | `ecan-logger_0.2.0-1_amd64.deb` | 安装命令 `sudo apt install ./ecan-logger_0.2.0-1_amd64.deb` |
+| Fedora (x86_64) | `ecan-logger-0.2.0-1.x86_64.rpm` | 安装命令 `sudo dnf install ./ecan-logger-0.2.0-1.x86_64.rpm` |
 | Linux | 对应版本的源代码 | [使用 Cargo 编译](#linux)。 |
 
 运行桌面安装包无需安装 Python 或 Rust。Windows 程序未签名，macOS 应用采用临时签名，未经 Apple 公证。系统可能要求额外验证。可使用发行版中的 `SHA256SUMS.txt` 校验文件。
@@ -35,7 +35,7 @@ ECAN Logger 是一款用 Rust 编写的 ECAN-U01 双通道 CAN 监视工具。�
 
 ## 连接适配器
 
-启动时不加参数。关闭占用串口的其他软件，选择或输入端口，点击“连接”。分别设置两个通道的速率并点击“应用并打开”。
+启动时不加参数。关闭占用串口的其他软件，未连接时，端口列表每两秒自动刷新，优先选择识别到的 ECAN-U01。手动选择的端口只要仍然可用就会保留。在下拉菜单中选择端口，点击“连接”。分别设置两个通道的速率并点击“应用并打开”。
 
 ![设备与通道设置](docs/screenshots/zh-CN/device.png)
 
@@ -55,7 +55,18 @@ ECAN Logger 是一款用 Rust 编写的 ECAN-U01 双通道 CAN 监视工具。�
 - “暂停”仅冻结显示，采集继续。环形缓存最多保存一百万条记录，包含标记。“清空”会移除内存中的记录。
 - “保存缓存”包含被筛选隐藏的行。“保存所选”仅导出选中行。CSV 中标记类型为 `Marco`，编号为 M1、M2 等，备注写入数据列。TXT 标记以 `# MARCO` 开头。
 - “实时保存”将数据写入 CSV 或 TXT。点击“停止保存”时，软件将标记修改写入本次文件。已结束的录制文件不受影响。
-- “JSON 片段…”导出选中的标记，未选时导出全部标记。标记前后各可选 1 至 300 秒。查看相对时间、接收帧差异及 `janela_completa` 字段，确认时间窗口是否完整。请重复测试以验证相关性。
+
+## 导出供 AI 分析
+
+在“监视与发送”中点击“导出供 AI 分析”。可选填车辆、年份、目标和备注，然后点击“生成 ZIP”。文件只保存在本地，分享前请检查内容。
+
+![导出供 AI 分析](docs/screenshots/zh-CN/ai.png)
+
+- 按 **F8** 记录事件，用 **F2** 为重复动作设置相同的名称。开启和关闭应分别命名。两次动作之间预留足够时间，避免窗口重叠。
+- 选择需要分析的标记，未选择时分析全部。标记前后各可设置 1 至 300 秒。没有标记也能导出采集记录和统计数据。
+- **captura.csv** 包含全部缓存，包括发送记录、隐藏行和未选中的标记。**experimento.json** 记录实验信息、模拟状态和配置速率。**marcos.json** 记录时间窗口与接收数据差异。
+- **estatisticas.json** 包含频率、时间间隔和可能的计数器。**alteracoes_bits.json** 记录字节、位变化和异或掩码。**candidatos.json** 仅使用已命名、窗口完整且前后均有接收数据的事件进行排序。
+- 请 AI 先阅读 ZIP 内的 **INSTRUCOES.md**。如果工具不支持 ZIP，请解压后提供全部七个文件。分数仅表示复查优先级，应通过重复实验验证假设。
 
 ## 发送报文
 
@@ -93,7 +104,7 @@ cargo build --release --locked
 ./target/release/ecan_logger --simulate
 ~~~
 
-若要编译指定版本，在克隆后执行 `git checkout v0.1.2`，将标签替换为目标版本。连接硬件时运行 `./target/release/ecan_logger`。请检查串口（如 `/dev/ttyACM0`）的读写权限。使用 `dialout` 组的系统需确保用户有相应权限。文件对话框使用桌面门户。
+若要编译指定版本，在克隆后执行 `git checkout v0.2.0`，将标签替换为目标版本。连接硬件时运行 `./target/release/ecan_logger`。请检查串口（如 `/dev/ttyACM0`）的读写权限。使用 `dialout` 组的系统需确保用户有相应权限。文件对话框使用桌面门户。
 
 ## 开发
 
@@ -107,18 +118,18 @@ cargo build --release --locked
 cargo run --release --locked -- --simulate
 ~~~
 
-可执行文件位于 `target/release/`。使用 `--smoke-test` 参数可在模拟模式下遍历三个页面后退出。将 `ECAN_PREVIEW_DIR` 设为已有目录可生成四张截图。
+可执行文件位于 `target/release/`。使用 `--smoke-test` 参数可在模拟模式下遍历三个页面后退出。将 `ECAN_PREVIEW_DIR` 设为已有目录可生成五张截图。可将 `ECAN_PREVIEW_LANG` 设为 `en` 或 `zh-CN` 来切换截图语言。
 
 ## 发布版本
 
-[发布工作流](.github/workflows/build.yml)仅由推送 `vX.Y.Z` 格式的标签触发。推送到 main 或提交拉取请求不会启动构建。请先在本地执行上述检查。更新 Cargo.toml，运行 `cargo check` 同步 Cargo.lock，再将提交推送到 main。为该提交创建与版本号一致的新标签。以下以将来的 0.1.3 版为例。
+[发布工作流](.github/workflows/build.yml)仅由推送 `vX.Y.Z` 格式的标签触发。推送到 main 或提交拉取请求不会启动构建。请先在本地执行上述检查。更新 Cargo.toml，运行 `cargo check` 同步 Cargo.lock，再将提交推送到 main。为该提交创建与版本号一致的新标签。以下以将来的 0.2.1 版为例。
 
 ~~~sh
-git tag -a v0.1.3 -m "ECAN Logger 0.1.3"
-git push origin v0.1.3
+git tag -a v0.2.1 -m "ECAN Logger 0.2.1"
+git push origin v0.2.1
 ~~~
 
-所有平台构建成功后，GitHub Actions 会发布两个 ZIP 包、DEB 和 RPM 软件包、三种语言的 PDF 手册和 `SHA256SUMS.txt`。GitHub 会提供源码压缩包。
+所有平台构建成功后，GitHub Actions 会发布两个 ZIP 包、macOS 通用 DMG、DEB 和 RPM 软件包、三种语言的 PDF 手册和 `SHA256SUMS.txt`。GitHub 会提供源码压缩包。
 
 ## 许可证
 

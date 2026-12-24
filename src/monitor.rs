@@ -2,16 +2,25 @@ use super::*;
 use rfd::FileDialog;
 use std::{io, path::PathBuf};
 
-fn destination(json: bool) -> Option<PathBuf> {
+fn destination(zip: bool) -> Option<PathBuf> {
     let d = FileDialog::new();
-    let d = if json {
-        d.add_filter("JSON", &["json"])
+    let d = if zip {
+        d.add_filter("ZIP", &["zip"]).set_file_name(format!(
+            "analise_can_{}.zip",
+            chrono::Local::now().format("%Y-%m-%d_%H-%M-%S")
+        ))
     } else {
         d.add_filter("CSV", &["csv"]).add_filter("TXT", &["txt"])
     };
     let mut p = d.save_file()?;
-    if p.extension().is_none() {
-        p.set_extension(if json { "json" } else { "csv" });
+    if zip
+        && !p
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
+    {
+        p.as_mut_os_string().push(".zip");
+    } else if p.extension().is_none() {
+        p.set_extension("csv");
     }
     Some(p)
 }
@@ -150,51 +159,74 @@ impl App {
         if let Some(mut span) = self.window.take() {
             let mut ok = false;
             let mut cancel = false;
-            Window::new(tr(self.pref.lang, "Trechos JSON…"))
+            let lang = self.pref.lang;
+            let l = |key: &'static str| tr(lang, key);
+            let selected: Vec<_> = self
+                .selected
+                .iter()
+                .copied()
+                .filter(|id| self.hist.get(*id).is_some_and(Row::mark))
+                .collect();
+            Window::new(l("Exportar para IA"))
                 .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
-                .collapsible(false)
+                .collapsible(false).resizable(false).default_width(410.)
                 .show(ctx, |ui| {
-                    for (i, s) in ["Antes do marco", "Depois do marco"].iter().enumerate() {
-                        ui.horizontal(|ui| {
-                            ui.label(tr(self.pref.lang, s));
-                            ui.add(DragValue::new(&mut span[i]).range(1..=300).suffix(" s"));
+                    ui.strong(l("Experimento (opcional)"));
+                    let e=&mut self.experiment;
+                    Grid::new("ai_fields").num_columns(2).show(ui,|ui|{
+                        for (label,value) in [("Veículo",&mut e.veiculo),("Ano",&mut e.ano),("Objetivo",&mut e.objetivo),("Observações",&mut e.observacoes)]{
+                            ui.label(l(label));
+                            ui.add(TextEdit::singleline(value).desired_width(275.));
+                            ui.end_row();
+                        }
+                    });
+                    ui.separator();
+                    if self.hist.last_marker.is_some(){
+                        if selected.is_empty(){ ui.strong(l("Todos os marcos")); }else{ui.strong(format!("{} · {}",l("Marcos selecionados"),selected.len()));}
+                        ui.horizontal_wrapped(|ui|{
+                            for (i,label) in ["Antes do marco","Depois do marco"].iter().enumerate(){
+                                ui.label(l(label));
+                                ui.add(DragValue::new(&mut span[i]).range(1..=300).suffix(" s"));
+                            }
                         });
-                    }
-                    ui.horizontal(|ui| {
-                        cancel = ui.button(tr(self.pref.lang, "Cancelar")).clicked();
-                        ok = primary(ui, tr(self.pref.lang, "Exportar"), true);
+                    }else{ui.label(l("Sem marcos. O ZIP inclui a captura e as estatísticas."));}
+                    ui.separator();
+                    ui.add(Label::new(l("O CSV inclui todo o buffer, até as linhas ocultas. Nada é enviado pela internet.")).wrap());
+                    ui.horizontal(|ui|{
+                        cancel=ui.button(l("Cancelar")).clicked();
+                        ok=primary(ui,l("Gerar ZIP"),!self.hist.rows.is_empty() && self.analysis_job.is_none());
                     });
                 });
             if ok {
+                // The file picker may stay open while incoming frames wait in the queue.
+                let end = clock();
                 if let Some(path) = destination(true) {
                     if self.in_use(&path) {
                         self.status = "Arquivo em uso.".into();
+                        self.window = Some(span);
                         return;
                     }
-                    let mut ids: Vec<_> = self
-                        .hist
-                        .rows
-                        .iter()
-                        .filter(|r| r.mark() && self.selected.contains(&r.id))
-                        .map(|r| r.id)
-                        .collect();
-                    if ids.is_empty() {
-                        ids = self
-                            .hist
-                            .rows
-                            .iter()
-                            .filter(|r| r.mark())
-                            .map(|r| r.id)
-                            .collect();
-                    }
-                    let data = self.hist.json(&ids, span[0], span[1]);
-                    self.status = match crate::storage::save_json(&path, &data) {
-                        Ok(_) => format!("Salvo em {}", path.display()),
-                        Err(e) => e.to_string(),
-                    };
+                    let history = self.hist.clone();
+                    let experiment = self.experiment.clone();
+                    let simulation = self.sim;
+                    self.analysis_job = Some(std::thread::spawn(move || {
+                        analysis::export(
+                            &path,
+                            &history,
+                            &selected,
+                            span,
+                            &experiment,
+                            simulation,
+                            end,
+                        )?;
+                        Ok(path)
+                    }));
+                    self.status = l("Gerando ZIP…").into();
+                    return;
                 }
-            } else if !cancel {
-                self.window = Some(span)
+            }
+            if !cancel {
+                self.window = Some(span);
             }
         }
     }
@@ -304,8 +336,12 @@ impl App {
             }
             if ui
                 .add_enabled(
-                    self.hist.last_marker.is_some(),
-                    Button::new(l("Trechos JSON…")),
+                    !self.hist.rows.is_empty() && self.analysis_job.is_none(),
+                    Button::new(l(if self.analysis_job.is_some() {
+                        "Gerando ZIP…"
+                    } else {
+                        "Exportar para IA"
+                    })),
                 )
                 .clicked()
             {

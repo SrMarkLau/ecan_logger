@@ -219,13 +219,38 @@ fn timeline() -> App {
 fn json_before_after() {
     let mut a = timeline();
     a.rename(2, "Farol".into());
-    let j = a.hist.json(&[2], 1, 1 + 1);
-    let e = &j["marcos"][0];
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("test.zip");
+    analysis::export(
+        &p,
+        &a.hist,
+        &[2],
+        [1, 2],
+        &Default::default(),
+        true,
+        4_000_000_000,
+    )
+    .unwrap();
+    let mut z = zip::ZipArchive::new(fs::File::open(p).unwrap()).unwrap();
+    assert_eq!(z.len(), 7);
+    let j: serde_json::Value = serde_json::from_reader(z.by_name("marcos.json").unwrap()).unwrap();
+    let e = &j[0];
     assert_eq!(e["anotacao"], "Farol");
     assert_eq!(e["janela_completa"], true);
     assert_eq!(e["diferencas_rx"][0]["variantes_novas"], 1);
-    assert_eq!(e["quadros_antes"][0]["offset_ms"], -1000.);
-    assert_eq!(e["quadros_depois"][0]["offset_ms"], 1000.);
+    assert_eq!(
+        e["diferencas_rx"][0]["xor_maiorias"],
+        "23 00 00 00 00 00 00 00"
+    );
+    let mut csv = csv::Reader::from_reader(z.by_name("captura.csv").unwrap());
+    let offsets: Vec<_> = csv
+        .records()
+        .map(|v| {
+            (v.unwrap()[11].parse::<i64>().unwrap() - e["monotonico_ns"].as_i64().unwrap())
+                / 1_000_000
+        })
+        .collect();
+    assert_eq!(offsets, [-1000, 0, 1000]);
 }
 #[test]
 fn live_rename() {
@@ -413,4 +438,156 @@ fn invalid_channel_keeps_worker_alive() {
     link.tx.send(Cmd::Set(0, None)).unwrap();
     assert!(matches!(receive(&link), Msg::Error(_)));
     configure(&link, 1, PRESETS[2]);
+}
+
+fn analysis_fixture() -> History {
+    let mut hist = History::default();
+    let start = chrono::Local::now();
+    let mut push = |ms: u64, body| {
+        let mut row = Row::new(body);
+        row.ns = ms * 1_000_000;
+        row.when = start + chrono::Duration::milliseconds(ms as i64);
+        row.rates = [Some(500.), Some(500.)];
+        hist.push(row, 0);
+    };
+    for tick in 0..=240u64 {
+        if [20, 60, 100].contains(&tick) {
+            push(
+                tick * 100,
+                Body::Mark((tick - 20) / 40 + 1, "Farol ligado".into(), vec![1, 2]),
+            );
+        }
+        if [40, 80, 120].contains(&tick) {
+            push(
+                tick * 100,
+                Body::Mark(tick / 40 + 3, "Farol desligado".into(), vec![1, 2]),
+            );
+        }
+        let mut f = sample_item().frame;
+        f.can_id = 0x321;
+        f.data = vec![
+            tick as u8,
+            0,
+            if tick < 120 && tick % 40 >= 20 { 16 } else { 0 },
+            0,
+            0,
+            0,
+            0,
+            0,
+        ];
+        push(tick * 100, Body::Can(f.clone(), true, Some(tick as u32)));
+        f.data[2] ^= 128;
+        push(tick * 100, Body::Can(f.clone(), false, None));
+        f.channel = 2;
+        f.data.fill(0);
+        push(tick * 100, Body::Can(f, true, Some(tick as u32)));
+    }
+    hist.ends.insert(0, 24_100_000_000);
+    hist
+}
+
+#[test]
+fn ai_package_repeated_events_and_counters() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("analise.zip");
+    let h = analysis_fixture();
+    let experiment = analysis::Experiment {
+        veiculo: "Simulador".into(),
+        objetivo: "Comparar três ciclos de farol ligado e desligado.".into(),
+        observacoes: "Dados sintéticos, sem veículo real.".into(),
+        ..Default::default()
+    };
+    analysis::export(&p, &h, &[], [1, 1], &experiment, true, 25_000_000_000).unwrap();
+    let mut z = zip::ZipArchive::new(fs::File::open(&p).unwrap()).unwrap();
+    let mut read = |name: &str| -> serde_json::Value {
+        serde_json::from_reader(z.by_name(name).unwrap()).unwrap()
+    };
+    let meta = read("experimento.json");
+    assert_eq!(meta["simulacao"], true);
+    assert_eq!(meta["marcos_analisados"], 6);
+    assert_eq!(meta["tx"], 241);
+    assert_eq!(meta["rx"], 482);
+    assert_eq!(meta["barramentos"][0]["taxa_bps"], 500000);
+    let stats = read("estatisticas.json");
+    assert_eq!(stats[0]["frequencia_hz"], 10.);
+    assert_eq!(stats[0]["possiveis_contadores"][0]["byte"], 0);
+    let bits = read("alteracoes_bits.json");
+    assert_eq!(bits[0]["mascara_xor_acumulada"], "FF 00 10 00 00 00 00 00");
+    assert_eq!(bits[0]["bytes_alterados"][1]["bits"][0]["transicoes"], 6);
+    assert_eq!(bits[1]["bytes_alterados"], serde_json::json!([]));
+    let candidates = read("candidatos.json");
+    let top = &candidates[0];
+    assert_eq!(top["byte"], 2);
+    assert_eq!(top["bit"], 4);
+    assert_eq!(top["coincidencias"], 3);
+    assert_eq!(top["classificacao"], "recorrente");
+    assert!(candidates
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|x| x["quadro"]["canal"] == 1));
+    assert!(z.by_name("INSTRUCOES.md").unwrap().size() > 100);
+}
+
+#[test]
+fn ai_selection_and_truncated_window() {
+    let h = analysis_fixture();
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("parcial.zip");
+    let first = h.rows.iter().find(|r| r.mark()).unwrap();
+    analysis::export(
+        &p,
+        &h,
+        &[first.id],
+        [5, 1],
+        &Default::default(),
+        true,
+        25_000_000_000,
+    )
+    .unwrap();
+    let mut z = zip::ZipArchive::new(fs::File::open(&p).unwrap()).unwrap();
+    let events: serde_json::Value =
+        serde_json::from_reader(z.by_name("marcos.json").unwrap()).unwrap();
+    assert_eq!(events.as_array().unwrap().len(), 1);
+    assert_eq!(events[0]["janela_completa"], false);
+    let candidates: serde_json::Value =
+        serde_json::from_reader(z.by_name("candidatos.json").unwrap()).unwrap();
+    assert_eq!(candidates, serde_json::json!([]));
+    assert_eq!(
+        csv::Reader::from_reader(z.by_name("captura.csv").unwrap())
+            .records()
+            .count(),
+        h.rows.len()
+    );
+}
+
+#[test]
+fn ai_without_markers_separates_sessions_and_remote_frames() {
+    let mut h = History::default();
+    for session in [0, 100] {
+        let mut f = sample_item().frame;
+        let mut r = Row::new(Body::Can(f.clone(), true, None));
+        r.ns = session + 1;
+        h.push(r, session);
+        f.remote = true;
+        f.data.clear();
+        let mut r = Row::new(Body::Can(f, true, None));
+        r.ns = session + 2;
+        h.push(r, session);
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("buffer.zip");
+    analysis::export(&p, &h, &[], [1, 1], &Default::default(), false, 200).unwrap();
+    let mut z = zip::ZipArchive::new(fs::File::open(&p).unwrap()).unwrap();
+    let stats: serde_json::Value =
+        serde_json::from_reader(z.by_name("estatisticas.json").unwrap()).unwrap();
+    assert_eq!(stats.as_array().unwrap().len(), 4);
+    assert!(stats
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|v| v["intervalo_ms"].is_null()));
+    let markers: serde_json::Value =
+        serde_json::from_reader(z.by_name("marcos.json").unwrap()).unwrap();
+    assert_eq!(markers, serde_json::json!([]));
 }

@@ -17,9 +17,9 @@ As imagens deste guia foram geradas pelo simulador da versão Rust. Os dados sã
 | Sistema | Arquivo na Release | Como abrir |
 | --- | --- | --- |
 | Windows x64 | `ECAN-Logger-windows-x64.zip` | Extraia e abra `ecan_logger.exe`. |
-| macOS Intel e Apple Silicon | `ECAN-Logger-macos-universal.zip` | Extraia e mova `ECAN Logger.app` para Aplicativos. |
-| Debian 13 (amd64) | `ecan-logger_0.1.2-1_amd64.deb` | Instale com `sudo apt install ./ecan-logger_0.1.2-1_amd64.deb` |
-| Fedora (x86_64) | `ecan-logger-0.1.2-1.x86_64.rpm` | Instale com `sudo dnf install ./ecan-logger-0.1.2-1.x86_64.rpm` |
+| macOS Intel e Apple Silicon | `ECAN-Logger-macos-universal.dmg` / `ECAN-Logger-macos-universal.zip` | Abra o DMG e arraste `ECAN Logger.app` para Aplicativos. Se preferir o ZIP, extraia-o primeiro. |
+| Debian 13 (amd64) | `ecan-logger_0.2.0-1_amd64.deb` | Instale com `sudo apt install ./ecan-logger_0.2.0-1_amd64.deb` |
+| Fedora (x86_64) | `ecan-logger-0.2.0-1.x86_64.rpm` | Instale com `sudo dnf install ./ecan-logger-0.2.0-1.x86_64.rpm` |
 | Linux | Código-fonte da tag | [Compile localmente](#linux) com Cargo. |
 
 Os pacotes desktop dispensam Python e Rust instalados. O executável Windows não tem assinatura de editor. O app macOS usa assinatura ad hoc, sem notarização da Apple. O sistema pode solicitar verificação adicional. Confira os arquivos com `SHA256SUMS.txt` na mesma Release.
@@ -35,7 +35,7 @@ Abra um terminal na pasta do executável. No PowerShell, use `.\ecan_logger.exe 
 
 ## Conectar ao adaptador
 
-Execute sem argumentos. Selecione a porta USB ou digite o caminho manualmente. Feche outros aplicativos que estejam usando a porta. Clique em **Conectar**, escolha a velocidade de cada canal e clique em **Aplicar e abrir**.
+Execute sem argumentos. Enquanto o dispositivo está desconectado, a lista de portas é atualizada a cada dois segundos e prioriza o ECAN-U01 quando identificado. Selecione a porta no menu. Sua escolha é mantida enquanto a porta estiver disponível. Feche outros aplicativos que estejam usando a porta. Clique em **Conectar**, escolha a velocidade de cada canal e clique em **Aplicar e abrir**.
 
 ![Conexão e canais em simulação](docs/screenshots/pt-BR/device.png)
 
@@ -57,7 +57,18 @@ A seleção inicial é 9600 baud e 500 kbit/s. A aplicação salva preferências
 - **Pausar** congela a visualização. A captura continua. O buffer circular mantém até um milhão de registros, incluindo marcos. **Limpar** descarta os registros em memória.
 - **Salvar buffer** exporta a captura em memória, inclusive linhas ocultas. **Salvar seleção** exporta as linhas selecionadas. No CSV os marcos têm tipo Marco, número M1, M2 etc. e anotação em Dados. No TXT cada marco começa com `# MARCO`.
 - **Gravar em tempo real** escreve em CSV ou TXT. Alterações em nomes de marcos dessa gravação são consolidadas em **Encerrar gravação**. Arquivos já encerrados permanecem inalterados.
-- **Trechos JSON…** usa os marcos selecionados ou todos os disponíveis. Escolha de 1 a 300 segundos antes e depois. O JSON inclui quadros, tempo relativo, diferenças nos quadros recebidos e indicação de janela incompleta. Uma associação temporal precisa ser confirmada em outros testes.
+
+## Exportar para IA
+
+Em **Monitor e transmissão**, clique em **Exportar para IA**, informe veículo, ano, objetivo e observações se desejar, e clique em **Gerar ZIP**. O arquivo é criado localmente. Revise a captura antes de compartilhar.
+
+![Janela Exportar para IA](docs/screenshots/pt-BR/ai.png)
+
+- **F8** marca o instante. Use **F2** para dar o mesmo nome às repetições de uma ação. Use nomes distintos para ligar e desligar. Deixe tempo entre as ações para evitar sobreposição.
+- Selecione os marcos a comparar ou deixe todos sem seleção. Escolha de 1 a 300 segundos de cada lado. Sem marcos, a exportação ainda gera a captura e as estatísticas.
+- **captura.csv** inclui todo o buffer, inclusive Tx, marcos não selecionados e linhas ocultas. **experimento.json** registra o contexto, a simulação e as taxas configuradas. **marcos.json** delimita as janelas e compara os dados recebidos.
+- **estatisticas.json** traz frequência, intervalos e possíveis contadores. **alteracoes_bits.json** mostra bytes, bits e máscaras XOR. **candidatos.json** ordena hipóteses usando apenas eventos nomeados com janelas completas e Rx antes e depois.
+- Entregue o ZIP à IA e peça que leia **INSTRUCOES.md**. Se a ferramenta não abrir ZIP, extraia os sete arquivos. A pontuação indica prioridade de revisão. Repita os testes para confirmar cada hipótese.
 
 ## Monitor e transmissão na mesma aba
 
@@ -98,7 +109,7 @@ cargo build --release --locked
 ./target/release/ecan_logger --simulate
 ~~~
 
-Para usar uma versão específica, execute `git checkout v0.1.2` depois de clonar, substituindo a tag pela versão publicada que deseja usar. Para conectar o equipamento, inicie `./target/release/ecan_logger` sem argumentos. Confira a permissão de leitura e escrita da porta, por exemplo `/dev/ttyACM0`. Em sistemas que usam o grupo `dialout`, a conta precisa ter acesso a esse grupo. A janela de arquivos usa o portal do ambiente gráfico.
+Para usar uma versão específica, execute `git checkout v0.2.0` depois de clonar, substituindo a tag pela versão publicada que deseja usar. Para conectar o equipamento, inicie `./target/release/ecan_logger` sem argumentos. Confira a permissão de leitura e escrita da porta, por exemplo `/dev/ttyACM0`. Em sistemas que usam o grupo `dialout`, a conta precisa ter acesso a esse grupo. A janela de arquivos usa o portal do ambiente gráfico.
 
 ## Desenvolvimento
 
@@ -112,7 +123,7 @@ cargo build --release --locked
 cargo run --release --locked -- --simulate
 ~~~
 
-O executável fica em `target/release/`. O argumento `--smoke-test` percorre as três abas no simulador e fecha a janela. Defina `ECAN_PREVIEW_DIR` com o caminho de uma pasta existente para gerar as quatro capturas de tela.
+O executável fica em `target/release/`. O argumento `--smoke-test` percorre as três abas no simulador e fecha a janela. Defina `ECAN_PREVIEW_DIR` com o caminho de uma pasta existente para gerar cinco capturas de tela. Use `ECAN_PREVIEW_LANG=en` ou `zh-CN` para mudar o idioma das capturas.
 
 <a id="publicar"></a>
 
@@ -121,14 +132,14 @@ O executável fica em `target/release/`. O argumento `--smoke-test` percorre as 
 O [workflow de release](.github/workflows/build.yml) só inicia com o envio de uma tag no formato `vX.Y.Z`. Pushes na `main` e pull requests não iniciam builds. Execute as verificações acima localmente.
 
 1. Atualize a versão em Cargo.toml e sincronize Cargo.lock com `cargo check`. Envie o commit para a `main`.
-2. Crie uma tag inédita com a mesma versão. Exemplo para uma futura versão `0.1.3`:
+2. Crie uma tag inédita com a mesma versão. Exemplo para uma futura versão `0.2.1`:
 
 ~~~sh
-git tag -a v0.1.3 -m "ECAN Logger 0.1.3"
-git push origin v0.1.3
+git tag -a v0.2.1 -m "ECAN Logger 0.2.1"
+git push origin v0.2.1
 ~~~
 
-3. Acompanhe o GitHub Actions. Após os testes, a Release inclui os ZIPs para Windows e macOS, os pacotes DEB e RPM, os guias em português, inglês e chinês simplificado e `SHA256SUMS.txt`. O GitHub também gera os arquivos de código-fonte.
+3. Acompanhe o GitHub Actions. Após os testes, a Release inclui os ZIPs para Windows e macOS, o DMG universal para macOS, os pacotes DEB e RPM, os guias em português, inglês e chinês simplificado e `SHA256SUMS.txt`. O GitHub também gera os arquivos de código-fonte.
 
 ## Licença
 

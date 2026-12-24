@@ -1,7 +1,9 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+mod analysis;
 mod capture;
 mod lang;
 mod monitor;
+mod ports;
 mod protocol;
 mod storage;
 #[cfg(test)]
@@ -62,7 +64,7 @@ impl Default for Pref {
 struct App {
     pref: Pref,
     sim: bool,
-    ports: Vec<String>,
+    ports: ports::PortList,
     tab: usize,
     help: bool,
     link: Option<Link>,
@@ -88,6 +90,8 @@ struct App {
     focus_edit: bool,
     recorder: Option<Log>,
     window: Option<[u32; 2]>,
+    experiment: analysis::Experiment,
+    analysis_job: Option<std::thread::JoinHandle<std::io::Result<std::path::PathBuf>>>,
     form: transmit::Form,
     items: Vec<Item>,
     chosen: Option<usize>,
@@ -99,14 +103,6 @@ struct App {
     smoke_ticks: u32,
 }
 impl App {
-    fn ports(&mut self) {
-        let mut ports = serialport::available_ports().unwrap_or_default();
-        ports.sort_by_key(|p|!matches!(&p.port_type,serialport::SerialPortType::UsbPort(info) if info.pid==0x5722));
-        self.ports = ports.into_iter().map(|p| p.port_name).collect();
-        if self.pref.port.is_empty() {
-            self.pref.port = self.ports.first().cloned().unwrap_or_default()
-        }
-    }
     fn send_cmd(&mut self, cmd: Cmd) {
         if self.link.as_ref().is_none_or(|l| l.tx.send(cmd).is_err()) {
             self.status = "Conexão indisponível.".into();
@@ -114,7 +110,7 @@ impl App {
         }
     }
     fn connect(&mut self) {
-        if !self.sim && self.pref.port.trim().is_empty() {
+        if !self.sim && !self.ports.contains(&self.pref.port) {
             self.status = "Escolha a porta USB.".into();
             return;
         }
@@ -171,6 +167,7 @@ impl App {
                 }
                 Msg::Closed => {
                     self.hist.ends.insert(self.session, clock());
+                    self.ports.refresh();
                     self.link = None;
                     self.ready = false;
                     self.active = [None; 2];
@@ -179,7 +176,8 @@ impl App {
                     self.stats = Default::default();
                     break;
                 }
-                Msg::Row(r) => {
+                Msg::Row(mut r) => {
+                    r.rates = self.active.map(|t| t.map(speed));
                     self.hist.push(r, self.session);
                     let r = self.hist.rows.back().unwrap();
                     if self.paused.is_none() && r.matches(&self.filters) {
@@ -256,25 +254,35 @@ impl App {
                                     ui.colored_label(GOLD, l("Simulação"));
                                 } else {
                                     ui.label(l("Porta"));
-                                    ui.add(
-                                        TextEdit::singleline(&mut self.pref.port)
-                                            .desired_width(115.)
-                                            .hint_text("COM3"),
-                                    );
-                                    ComboBox::from_id_salt("ports")
-                                        .width(75.)
-                                        .selected_text(l("Porta"))
-                                        .show_ui(ui, |ui| {
-                                            for p in &self.ports {
-                                                ui.selectable_value(
-                                                    &mut self.pref.port,
-                                                    p.clone(),
-                                                    p,
-                                                );
-                                            }
-                                        });
+                                    let found = !self.ports.names.is_empty();
+                                    let current = if found {
+                                        self.pref.port.clone()
+                                    } else if self.ports.scanning() {
+                                        l("Buscando portas…").into()
+                                    } else {
+                                        l("Nenhuma porta encontrada").into()
+                                    };
+                                    ui.add_enabled_ui(found, |ui| {
+                                        ComboBox::from_id_salt("ports")
+                                            .width(195.)
+                                            .selected_text(current)
+                                            .show_ui(ui, |ui| {
+                                                for p in &self.ports.names {
+                                                    if ui
+                                                        .selectable_value(
+                                                            &mut self.pref.port,
+                                                            p.clone(),
+                                                            p,
+                                                        )
+                                                        .clicked()
+                                                    {
+                                                        self.ports.manual = true;
+                                                    }
+                                                }
+                                            });
+                                    });
                                     if ui.button(l("Atualizar portas")).clicked() {
-                                        self.ports()
+                                        self.ports.refresh();
                                     }
                                 }
                                 ui.label(l("Velocidade USB"));
@@ -293,7 +301,11 @@ impl App {
                         }
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             if self.link.is_none() {
-                                if primary(ui, l("Conectar"), true) {
+                                if primary(
+                                    ui,
+                                    l("Conectar"),
+                                    self.sim || self.ports.contains(&self.pref.port),
+                                ) {
                                     self.connect()
                                 }
                             } else if ui
@@ -477,7 +489,18 @@ impl eframe::App for App {
     }
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
         self.pump();
-        if self.link.is_some() || self.smoke {
+        if !self.sim && self.link.is_none() {
+            self.ports.update(ctx, &mut self.pref.port);
+        }
+        if self.analysis_job.as_ref().is_some_and(|j| j.is_finished()) {
+            let job = self.analysis_job.take().unwrap();
+            self.status = match job.join() {
+                Ok(Ok(p)) => format!("{} {}", tr(self.pref.lang, "ZIP salvo em"), p.display()),
+                Ok(Err(e)) => format!("{} {e}", tr(self.pref.lang, "Falha ao exportar.")),
+                Err(_) => tr(self.pref.lang, "Falha ao exportar.").into(),
+            };
+        }
+        if self.link.is_some() || self.smoke || self.analysis_job.is_some() {
             ctx.request_repaint_after(Duration::from_millis(25));
         }
         if self.smoke {
@@ -487,7 +510,7 @@ impl eframe::App for App {
                 > if std::env::var_os("ECAN_LAYOUT_TEST").is_some() {
                     194
                 } else {
-                    50
+                    62
                 }
             {
                 ctx.send_viewport_cmd(ViewportCommand::Close)
@@ -672,6 +695,9 @@ impl Drop for App {
                 self.pump();
             }
         }
+        if let Some(job) = self.analysis_job.take() {
+            let _ = job.join();
+        }
         if let Some(log) = self.recorder.take() {
             if let Err(e) = log.finish() {
                 eprintln!("{e}")
@@ -744,6 +770,13 @@ fn main() -> eframe::Result {
             let mut a = App::default();
             a.sim = sim;
             a.smoke = smoke;
+            if smoke {
+                a.pref.lang = match std::env::var("ECAN_PREVIEW_LANG").as_deref() {
+                    Ok("en") => 1,
+                    Ok("zh-CN") => 2,
+                    _ => 0,
+                };
+            }
             a.target = [500.; 2];
             if !smoke {
                 a.pref = cc
@@ -761,9 +794,7 @@ fn main() -> eframe::Result {
             {
                 a.pref = Pref::default()
             }
-            if !sim {
-                a.ports()
-            } else if smoke {
+            if smoke {
                 a.connect()
             }
             Ok(Box::new(a))
@@ -783,7 +814,7 @@ impl App {
         let phase = if layout_test {
             (self.smoke_ticks as usize / 12) % 4
         } else {
-            ((self.smoke_ticks / 12) as usize).min(3)
+            ((self.smoke_ticks / 12) as usize).min(4)
         };
         if layout_test && self.smoke_ticks % 48 == 1 {
             ctx.send_viewport_cmd(ViewportCommand::Maximized(cycle == 2));
@@ -796,7 +827,16 @@ impl App {
                 vec2(940., 640.)
             }));
         }
-        self.tab = [0, 1, 1, 2][phase];
+        self.tab = [0, 1, 1, 2, 1][phase];
+        if phase == 4 && self.smoke_ticks == 48 {
+            self.window = Some([5, 5]);
+            self.experiment.objetivo = [
+                "Comparar os estados do farol",
+                "Compare headlight states",
+                "对比前灯状态",
+            ][self.pref.lang]
+                .into();
+        }
         self.show_list = phase == 2;
         if self.smoke_ticks == 2 {
             for ch in 1..=2 {
@@ -806,10 +846,13 @@ impl App {
         if self.smoke_ticks == 5 {
             for i in 0..8 {
                 if i == 4 {
-                    self.send_cmd(Cmd::Mark(1, "Farol ligado".into()))
+                    self.send_cmd(Cmd::Mark(
+                        1,
+                        ["Farol ligado", "Headlights on", "打开前灯"][self.pref.lang].into(),
+                    ))
                 }
                 let item = Item {
-                    name: format!("Teste {}", i + 1),
+                    name: format!("{} {}", ["Teste", "Test", "测试"][self.pref.lang], i + 1),
                     frame: protocol::Frame {
                         channel: 1,
                         can_id: 0x241 + i % 3,
@@ -839,7 +882,8 @@ impl App {
         ctx.input(|input| {
             for e in &input.events {
                 if let egui::Event::Screenshot { image, .. } = e {
-                    let name = ["device.png", "monitor.png", "tx.png", "usage.png"][phase];
+                    let name =
+                        ["device.png", "monitor.png", "tx.png", "usage.png", "ai.png"][phase];
                     let path = std::path::PathBuf::from(&dir).join(if layout_test {
                         format!("{cycle}-{}x{}-{name}", image.width(), image.height())
                     } else {

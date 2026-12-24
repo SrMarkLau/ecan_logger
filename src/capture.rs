@@ -1,6 +1,5 @@
 use crate::protocol::{hex, Frame};
 use chrono::{DateTime, Local};
-use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, HashMap, VecDeque},
     fs::File,
@@ -38,6 +37,7 @@ pub struct Row {
     pub when: DateTime<Local>,
     pub ns: u64,
     pub session: u64,
+    pub rates: [Option<f64>; 2],
     pub body: Body,
 }
 pub type Event = Row;
@@ -49,6 +49,7 @@ impl Row {
             when: Local::now(),
             ns: clock(),
             session: 0,
+            rates: [None; 2],
             body,
         }
     }
@@ -210,7 +211,7 @@ impl Log {
         Ok(())
     }
 }
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct History {
     pub last_marker: Option<u64>,
     pub rows: VecDeque<Row>,
@@ -254,70 +255,5 @@ impl History {
         self.floor = clock();
         self.tx = 0;
         self.rx = 0;
-    }
-    pub fn json(&self, ids: &[u64], before: u32, after: u32) -> Value {
-        let mut events = Vec::new();
-        let end = clock();
-        for id in ids {
-            let Some(m) = self.get(*id) else { continue };
-            let Body::Mark(n, label, channels) = &m.body else {
-                continue;
-            };
-            let past = before as u64 * 1_000_000_000;
-            let future = after as u64 * 1_000_000_000;
-            let left =
-                m.ns.saturating_sub(past)
-                    .max(m.session)
-                    .max(self.floor)
-                    .min(m.ns);
-            let right = (m.ns + future)
-                .min(*self.ends.get(&m.session).unwrap_or(&end))
-                .max(m.ns);
-            let durations = [
-                (m.ns - left) as f64 / 1e9,
-                (right.saturating_sub(m.ns)) as f64 / 1e9,
-            ];
-            let mut frames = [vec![], vec![]];
-            let mut counts =
-                BTreeMap::<(u8, u32, bool, bool, u8), [BTreeMap<String, u64>; 2]>::new();
-            let first = self.rows.partition_point(|r| r.ns < left);
-            for r in self.rows.range(first..).take_while(|r| r.ns < right) {
-                if r.session != m.session {
-                    continue;
-                }
-                let Body::Can(f, rx, stamp) = &r.body else {
-                    continue;
-                };
-                let side = usize::from(r.ns >= m.ns);
-                let v = r.values();
-                frames[side].push(json!({"indice":r.num,"offset_ms":(r.ns as i64-m.ns as i64) as f64/1e6,"hora_local":r.when.to_rfc3339(),"monotonico_ns":r.ns,"timestamp_ecan_bruto":stamp,"direcao":v[7],"canal":f.channel,"id_hex":v[4],"tipo":v[5],"formato":v[6],"dlc":f.dlc,"dados_hex":v[9]}));
-                if *rx {
-                    *counts
-                        .entry((f.channel, f.can_id, f.extended, f.remote, f.dlc))
-                        .or_default()[side]
-                        .entry(v[9].clone())
-                        .or_default() += 1;
-                }
-            }
-            let mut diff = vec![];
-            for ((ch, id, ext, rtr, dlc), [a, b]) in counts {
-                if a == b {
-                    continue;
-                }
-                let early: u64 = a.values().sum();
-                let late: u64 = b.values().sum();
-                let mut new: Vec<_> = b.iter().filter(|(k, _)| !a.contains_key(*k)).collect();
-                new.sort_by_key(|x| std::cmp::Reverse(*x.1));
-                let k = new.len();
-                let examples: Vec<_> = new
-                    .into_iter()
-                    .take(8)
-                    .map(|(v, num)| json!({"hex":v,"ocorrencias":num}))
-                    .collect();
-                diff.push(json!({"canal":ch,"id_hex":format!("0x{id:X}"),"tipo":if ext{"EXT"}else{"STD"},"formato":if rtr{"RTR"}else{"DATA"},"dlc":dlc,"rx_antes":early,"rx_depois":late,"rx_por_segundo_antes":early as f64/durations[0],"rx_por_segundo_depois":late as f64/durations[1],"variantes_novas":k,"amostra_dados_novos":examples}));
-            }
-            events.push(json!({"numero":n,"anotacao":label,"hora_local":m.when.to_rfc3339(),"monotonico_ns":m.ns,"inicio_sessao_ns":m.session,"canais_abertos":channels,"janela_pedida_s":{"antes":before,"depois":after},"janela_disponivel_s":{"antes":durations[0],"depois":durations[1]},"janela_completa":m.ns-left==past&&right-m.ns==future,"quadros_antes":frames[0],"quadros_depois":frames[1],"diferencas_rx":diff}));
-        }
-        json!({"versao":1,"marcos":events})
     }
 }

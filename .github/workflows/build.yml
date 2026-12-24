@@ -88,11 +88,15 @@ jobs:
           } else {
             ditto -c -k --sequesterRsrc package ECAN-Logger-macos-universal.zip
           }
+      - name: Create and verify universal macOS disk image
+        if: runner.os == 'macOS'
+        run: bash tools/dmg.sh
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.platform }}
           path: |
             ECAN-Logger-*.zip
+            ECAN-Logger-macos-universal.dmg
             ecan-logger_*.deb
             ecan-logger-*.rpm
           if-no-files-found: error
@@ -116,7 +120,7 @@ jobs:
           set -euo pipefail
           cp docs/manuals/ECAN-Logger*.pdf out/
           cd out
-          sha256sum ECAN-Logger-windows-x64.zip ECAN-Logger-macos-universal.zip *.deb *.rpm ECAN-Logger*.pdf > SHA256SUMS.txt
+          sha256sum ECAN-Logger-windows-x64.zip ECAN-Logger-macos-universal.zip ECAN-Logger-macos-universal.dmg *.deb *.rpm ECAN-Logger*.pdf > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes \
-            --title "ECAN Logger $GITHUB_REF_NAME" *.zip *.deb *.rpm ECAN-Logger*.pdf SHA256SUMS.txt
+            --title "ECAN Logger $GITHUB_REF_NAME" *.zip *.dmg *.deb *.rpm ECAN-Logger*.pdf SHA256SUMS.txt
           gh release edit "$GITHUB_REF_NAME" --draft=false
